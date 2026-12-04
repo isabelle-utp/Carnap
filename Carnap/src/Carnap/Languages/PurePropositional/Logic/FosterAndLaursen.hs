@@ -5,7 +5,9 @@ module Carnap.Languages.PurePropositional.Logic.FosterAndLaursen
     , fosterAndLaursenTFL2019Calc, fosterAndLaursenTFLCalc, fosterAndLaursenTFLCoreCalc
     , fosterAndLaursenNotation) where
 
+import Control.Monad (replicateM)
 import Data.Map as M (lookup, Map)
+import Data.Typeable (Typeable)
 import Text.Parsec
 import Carnap.Core.Data.Types (Form)
 import Carnap.Languages.PurePropositional.Syntax
@@ -27,8 +29,7 @@ from the Calgary Remix of Forall x book
 data FosterAndLaursenTFLCore = ConjIntro  | As
                                 | ConjElim1  | ConjElim2
                                 | DisjIntro1 | DisjIntro2
-                                | DisjElim1  | DisjElim2
-                                | DisjElim3  | DisjElim4
+                                | DisjElim Int Int
                                 | CondIntro1 | CondIntro2
                                 | CondElim
                                 | BicoIntro1 | BicoIntro2
@@ -55,35 +56,53 @@ data FosterAndLaursenTFL = Core FosterAndLaursenTFLCore
                             deriving (Eq)
                             --skipping derived rules for now
 
+-- | Right-associative n-ary disjunction elimination variations.
+-- Generates 2^n variations for n disjuncts so subproofs may either use or
+-- omit their assumed disjunct phin i while deriving phin 0.
+nAryProofByCasesVariations :: ( Typeable b
+                              , BooleanLanguage (ClassicalSequentOver lex (Form b))
+                              , IndexedSchemePropLanguage (ClassicalSequentOver lex (Form b))
+                              ) => Int -> [SequentRule lex (Form b)]
+nAryProofByCasesVariations n =
+    [ (GammaV 0 :|-: SS disjFormula : zipWith mkPremise [1 .. n] usedFlags)
+      ∴ concAnt :|-: SS (phin 0)
+    | usedFlags <- replicateM n [True, False]
+    ]
+  where
+    disjFormula = foldr1 (.∨.) (map phin [1 .. n])
+    mkPremise i True  = GammaV i :+: SA (phin i) :|-: SS (phin 0)
+    mkPremise i False = GammaV i :|-: SS (phin 0)
+    concAnt = foldr (:+:) (GammaV 0) (map GammaV [1 .. n])
+
+maxDisjuncts :: Int
+maxDisjuncts = 6
+
 instance Show FosterAndLaursenTFLCore where
-        show ConjIntro    = "∧I"
-        show ConjElim1    = "∧E"
-        show ConjElim2    = "∧E"
-        show NegeIntro1   = "¬I"
-        show NegeIntro2   = "¬I"
-        show NegeElim     = "¬E"
-        show Indirect1    = "IP"
-        show Indirect2    = "IP"
-        show CondIntro1   = "→I"
-        show CondIntro2   = "→I"
-        show CondElim     = "→E"
-        show ContElim     = "⊥E"
-        show TautIntro    = "⊤I"
-        show DisjElim1    = "∨E"
-        show DisjElim2    = "∨E"
-        show DisjElim3    = "∨E"
-        show DisjElim4    = "∨E"
-        show DisjIntro1   = "∨I"
-        show DisjIntro2   = "∨I"
-        show BicoIntro1   = "↔I"
-        show BicoIntro2   = "↔I"
-        show BicoIntro3   = "↔I"
-        show BicoIntro4   = "↔I"
-        show BicoElim1    = "↔E"
-        show BicoElim2    = "↔E"
-        show Reiterate    = "R"
-        show As           = "AS"
-        show (Pr _)       = "PR"
+        show ConjIntro      = "∧I"
+        show ConjElim1      = "∧E"
+        show ConjElim2      = "∧E"
+        show NegeIntro1     = "¬I"
+        show NegeIntro2     = "¬I"
+        show NegeElim       = "¬E"
+        show Indirect1      = "IP"
+        show Indirect2      = "IP"
+        show CondIntro1     = "→I"
+        show CondIntro2     = "→I"
+        show CondElim       = "→E"
+        show ContElim       = "⊥E"
+        show TautIntro      = "⊤I"
+        show (DisjElim _ _) = "∨E"
+        show DisjIntro1     = "∨I"
+        show DisjIntro2     = "∨I"
+        show BicoIntro1     = "↔I"
+        show BicoIntro2     = "↔I"
+        show BicoIntro3     = "↔I"
+        show BicoIntro4     = "↔I"
+        show BicoElim1      = "↔E"
+        show BicoElim2      = "↔E"
+        show Reiterate      = "R"
+        show As             = "AS"
+        show (Pr _)         = "PR"
 
 instance Show FosterAndLaursenTFL where
         show (Core x)     = show x
@@ -106,38 +125,35 @@ instance Show FosterAndLaursenTFL where
         show BicoMT2      = "BMT"
 
 instance Inference FosterAndLaursenTFLCore PurePropLexicon (Form Bool) where
-        ruleOf ConjIntro    = adjunction
-        ruleOf ConjElim1    = simplificationVariations !! 0
-        ruleOf ConjElim2    = simplificationVariations !! 1
-        ruleOf TautIntro    = verumIntroduction
-        ruleOf NegeIntro1   = constructiveFalsumReductioVariations !! 0
-        ruleOf NegeIntro2   = constructiveFalsumReductioVariations !! 1
-        ruleOf NegeElim     = falsumIntroduction
-        ruleOf Indirect1    = nonConstructiveFalsumReductioVariations !! 0
-        ruleOf Indirect2    = nonConstructiveFalsumReductioVariations !! 1
-        ruleOf CondIntro1   = conditionalProofVariations !! 0
-        ruleOf CondIntro2   = conditionalProofVariations !! 1
-        ruleOf CondElim     = modusPonens
-        ruleOf ContElim     = falsumElimination
-        ruleOf DisjIntro1   = additionVariations !! 0
-        ruleOf DisjIntro2   = additionVariations !! 1 
-        ruleOf DisjElim1    = proofByCasesVariations !! 0
-        ruleOf DisjElim2    = proofByCasesVariations !! 1
-        ruleOf DisjElim3    = proofByCasesVariations !! 2
-        ruleOf DisjElim4    = proofByCasesVariations !! 3
-        ruleOf BicoIntro1   = biconditionalProofVariations !! 0
-        ruleOf BicoIntro2   = biconditionalProofVariations !! 1
-        ruleOf BicoIntro3   = biconditionalProofVariations !! 2
-        ruleOf BicoIntro4   = biconditionalProofVariations !! 3
-        ruleOf BicoElim1    = biconditionalPonensVariations !! 0
-        ruleOf BicoElim2    = biconditionalPonensVariations !! 1
-        ruleOf Reiterate    = identityRule
-        ruleOf As           = axiom
-        ruleOf (Pr _)       = axiom
+        ruleOf ConjIntro      = adjunction
+        ruleOf ConjElim1      = simplificationVariations !! 0
+        ruleOf ConjElim2      = simplificationVariations !! 1
+        ruleOf TautIntro      = verumIntroduction
+        ruleOf NegeIntro1     = constructiveFalsumReductioVariations !! 0
+        ruleOf NegeIntro2     = constructiveFalsumReductioVariations !! 1
+        ruleOf NegeElim       = falsumIntroduction
+        ruleOf Indirect1      = nonConstructiveFalsumReductioVariations !! 0
+        ruleOf Indirect2      = nonConstructiveFalsumReductioVariations !! 1
+        ruleOf CondIntro1     = conditionalProofVariations !! 0
+        ruleOf CondIntro2     = conditionalProofVariations !! 1
+        ruleOf CondElim       = modusPonens
+        ruleOf ContElim       = falsumElimination
+        ruleOf DisjIntro1     = additionVariations !! 0
+        ruleOf DisjIntro2     = additionVariations !! 1 
+        ruleOf (DisjElim n k) = nAryProofByCasesVariations n !! k
+        ruleOf BicoIntro1     = biconditionalProofVariations !! 0
+        ruleOf BicoIntro2     = biconditionalProofVariations !! 1
+        ruleOf BicoIntro3     = biconditionalProofVariations !! 2
+        ruleOf BicoIntro4     = biconditionalProofVariations !! 3
+        ruleOf BicoElim1      = biconditionalPonensVariations !! 0
+        ruleOf BicoElim2      = biconditionalPonensVariations !! 1
+        ruleOf Reiterate      = identityRule
+        ruleOf As             = axiom
+        ruleOf (Pr _)         = axiom
 
+        indirectInference (DisjElim _ _) = Just PolyProof
         indirectInference x
-            | x `elem` [ DisjElim1, DisjElim2, DisjElim3, DisjElim4
-                       , CondIntro1, CondIntro2 , BicoIntro1, BicoIntro2
+            | x `elem` [ CondIntro1, CondIntro2 , BicoIntro1, BicoIntro2
                        , BicoIntro3, BicoIntro4, NegeIntro1, NegeIntro2
                        , Indirect1, Indirect2 ] = Just PolyProof
             | otherwise = Nothing
@@ -154,10 +170,7 @@ instance Inference FosterAndLaursenTFLCore PurePropLexicon (Form Bool) where
         globalRestriction (Left ded) n BicoIntro2 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
         globalRestriction (Left ded) n BicoIntro3 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
         globalRestriction (Left ded) n BicoIntro4 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
-        globalRestriction (Left ded) n DisjElim1 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n DisjElim2 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n DisjElim3 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n DisjElim4 = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
+        globalRestriction (Left ded) n (DisjElim m _) = Just $ fitchAssumptionCheck n ded [([phin i], [phin 0]) | i <- [1 .. m]]
         globalRestriction (Left ded) n NegeIntro1 = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
         globalRestriction (Left ded) n NegeIntro2 = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
         globalRestriction (Left ded) n Indirect1 = Just $ fitchAssumptionCheck n ded [([lneg $ phin 1], [lfalsum])]
@@ -198,10 +211,7 @@ instance Inference FosterAndLaursenTFL PurePropLexicon (Form Bool) where
         globalRestriction (Left ded) n (Core BicoIntro2) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
         globalRestriction (Left ded) n (Core BicoIntro3) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
         globalRestriction (Left ded) n (Core BicoIntro4) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
-        globalRestriction (Left ded) n (Core DisjElim1) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n (Core DisjElim2) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n (Core DisjElim3) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-        globalRestriction (Left ded) n (Core DisjElim4) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
+        globalRestriction (Left ded) n (Core (DisjElim m _)) = Just $ fitchAssumptionCheck n ded [([phin i], [phin 0]) | i <- [1 .. m]]
         globalRestriction (Left ded) n (Core NegeIntro1) = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
         globalRestriction (Left ded) n (Core NegeIntro2) = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
         globalRestriction (Left ded) n (Core Indirect1) = Just $ fitchAssumptionCheck n ded [([lneg $ phin 1], [lfalsum])]
@@ -235,7 +245,7 @@ parseFosterAndLaursenTFLCore rtc = do r <- choice (map (try . string) [ "AS","PR
                                            | r `elem` ["->E", ">E", "=>E", "→E"]  -> return [CondElim]
                                            | r `elem` ["X", "_|_E", "⊥E"]    -> return [ContElim]
                                            | r `elem` ["∨I","vI", "|I", "\\/I"] -> return [DisjIntro1, DisjIntro2]
-                                           | r `elem` ["∨E","vE", "|E", "\\/E"] -> return [DisjElim1, DisjElim2, DisjElim3, DisjElim4]
+                                           | r `elem` ["∨E","vE", "|E", "\\/E"] -> return [DisjElim n k | n <- [2 .. maxDisjuncts], k <- [0 .. 2 ^ n - 1]]
                                            | r `elem` ["<->I","↔I"] -> return [BicoIntro1, BicoIntro2, BicoIntro3, BicoIntro4]
                                            | r `elem` ["<->E","↔E"]   -> return [BicoElim1, BicoElim2]
                                            | r == "R" -> return [Reiterate]

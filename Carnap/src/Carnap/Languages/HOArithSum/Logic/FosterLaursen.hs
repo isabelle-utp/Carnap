@@ -244,10 +244,8 @@ instance Inference HOArithSumFL HOArithSumLex (Form Bool) where
     globalRestriction (Left ded) n (TFL (P.Core P.BicoIntro2)) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
     globalRestriction (Left ded) n (TFL (P.Core P.BicoIntro3)) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
     globalRestriction (Left ded) n (TFL (P.Core P.BicoIntro4)) = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 2]), ([phin 2], [phin 1])]
-    globalRestriction (Left ded) n (TFL (P.Core P.DisjElim1))  = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-    globalRestriction (Left ded) n (TFL (P.Core P.DisjElim2))  = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-    globalRestriction (Left ded) n (TFL (P.Core P.DisjElim3))  = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
-    globalRestriction (Left ded) n (TFL (P.Core P.DisjElim4))  = Just $ fitchAssumptionCheck n ded [([phin 1], [phin 3]), ([phin 2], [phin 3])]
+    globalRestriction (Left ded) n (TFL (P.Core (P.DisjElim m _))) =
+        Just $ fitchAssumptionCheck n ded [([phin i], [phin 0]) | i <- [1 .. m]]   
     globalRestriction (Left ded) n (TFL (P.Core P.NegeIntro1)) = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
     globalRestriction (Left ded) n (TFL (P.Core P.NegeIntro2)) = Just $ fitchAssumptionCheck n ded [([phin 1], [lfalsum])]
     globalRestriction (Left ded) n (TFL (P.Core P.Indirect1))  = Just $ fitchAssumptionCheck n ded [([lneg $ phin 1], [lfalsum])]
