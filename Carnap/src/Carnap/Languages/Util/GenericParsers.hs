@@ -141,6 +141,10 @@ lessThanParser :: (LessThanLanguage lang arg ret , Monad m) => ParsecT String u 
 lessThanParser parseTerm = binaryInfixOpParser ops parseTerm
     where ops = map (>> return lessThan) [string "<"]
 
+greaterThanParser :: (LessThanLanguage lang arg ret , Monad m) => ParsecT String u m (lang arg) -> ParsecT String u m (lang ret)
+greaterThanParser parseTerm = binaryInfixOpParser ops parseTerm
+    where ops = map (>> return (flip lessThan)) [string ">"]
+
 separationParser :: 
     ( SeparatingLang (FixLang lex f) (FixLang lex t)
     , BoundVars lex

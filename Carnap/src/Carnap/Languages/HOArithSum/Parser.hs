@@ -120,6 +120,7 @@ hoArithSumOptionsWith allowEllipsis = opts
 
     atomicArithSentence = try (equalsParser tparser)
                       <|> try (lessThanParser tparser)
+                      <|> try (greaterThanParser tparser)
                       <|> try (inequalityParser tparser)
                       <|> parsePredicateString extendedSymbols tparser
 
