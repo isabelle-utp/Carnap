@@ -15,7 +15,7 @@ import Control.Monad (void, foldM, when)
 import Data.Char (isSpace, isDigit, chr, toLower)
 import Data.List (dropWhileEnd, isInfixOf, find, nub, intercalate, sort)
 import Data.Maybe (fromMaybe, isJust)
-import Data.Aeson (FromJSON, ToJSON, decode)
+import Data.Aeson (FromJSON(..), ToJSON, decode, withObject, (.:))
 import qualified Data.ByteString.Lazy as BL
 import GHC.Generics (Generic)
 import Text.Parsec hiding ((<|>), State)
@@ -65,11 +65,11 @@ data QuestionType
         , partialRules :: Maybe [PartialRule]
         }
     | TranslationChoice
-        { systemName :: String
+        { systemName  :: String
         , targetGoals :: [String]
         }
     | ExactMatch
-        { expectedAnswer :: String }
+        { expectedAnswers :: [String] }
     deriving (Show, Generic)
 
 instance FromJSON QuestionType
@@ -341,10 +341,10 @@ gradeQuestion defSys sub spec = do
 
 evaluateAnswer :: String -> QuestionSpec -> String -> IO (Double, String)
 evaluateAnswer defSys spec content = case qType spec of
-    ExactMatch expected ->
-        if trim content == trim expected
+    ExactMatch expectedList ->
+        if any (\expAns -> trim content == trim expAns) expectedList
             then return (qMarks spec, "[" ++ qLabel spec ++ "] Full Marks Awarded (" ++ show (qMarks spec) ++ "/" ++ show (qMarks spec) ++ ")")
-            else return (0.0, "[" ++ qLabel spec ++ "] No or incorrect answer (0.0/" ++ show (qMarks spec) ++ ") - Expected: " ++ expected)
+            else return (0.0, "[" ++ qLabel spec ++ "] No or incorrect answer (0.0/" ++ show (qMarks spec) ++ ") - Expected: " ++ intercalate " or " expectedList)
 
     TranslationChoice sys goals -> do
         let activeSys = if null sys then defSys else sys
